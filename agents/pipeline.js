@@ -6,28 +6,29 @@
  *   Step 3: Refinement Pass  → re-generate if reviewer returned "fail" (max 1 pass)
  *
  * Input:  { grade: number, topic: string }
- * Output: {
- *   generated:  { explanation, mcqs },
- *   review:     { status, feedback },
- *   refined:    { explanation, mcqs } | null   (null if review passed)
- * }
+ * Output: { generated, review, refined }
+ *
+ * API: Groq  (https://api.groq.com/openai/v1/chat/completions)
+ * Model: llama-3.3-70b-versatile
  */
 
 import { runGeneratorAgent } from "./generatorAgent.js";
 import { runReviewerAgent }  from "./reviewerAgent.js";
 
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+
 const REFINER_SYSTEM_PROMPT = (grade, topic, feedback) => `
 You are an expert educational content creator for school students.
-A previous draft for Grade ${grade} on "${topic}" was reviewed and FAILED quality checks.
+The previous draft for Grade ${grade} on "${topic}" FAILED the review.
 
-Reviewer feedback that must be addressed:
+Reviewer feedback that must be fixed:
 ${feedback.map((f, i) => `${i + 1}. ${f}`).join("\n")}
 
-Generate an IMPROVED version that fixes every point above.
+Generate an IMPROVED version that addresses every point above.
 
 Rules:
 - Use simple vocabulary appropriate for Grade ${grade} students
-- Explanation should be 2-3 short paragraphs
+- Explanation must be 2-3 short paragraphs separated by \\n\\n
 - Generate exactly 3 multiple choice questions
 - Each MCQ must test a concept covered in the explanation
 - Answer must be one of "A", "B", "C", or "D"
@@ -37,75 +38,75 @@ You MUST respond with ONLY valid JSON — no markdown fences, no preamble, no tr
 
 Required JSON structure:
 {
-  "explanation": "string — 2-3 paragraphs separated by \\n\\n",
+  "explanation": "paragraph 1\\n\\nparagraph 2\\n\\nparagraph 3",
   "mcqs": [
-    {
-      "question": "string",
-      "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
-      "answer": "A" | "B" | "C" | "D"
-    }
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "A" },
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "B" },
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "C" }
   ]
 }
 `.trim();
 
-async function runRefinerAgent({ grade, topic, feedback }) {
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+async function runRefinerAgent({ grade, topic, feedback }, apiKey) {
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`
+    },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: GROQ_MODEL,
+      temperature: 0.7,
       max_tokens: 1200,
-      system: REFINER_SYSTEM_PROMPT(grade, topic, feedback),
       messages: [
-        {
-          role: "user",
-          content: `Improve the Grade ${grade} content on "${topic}" based on the reviewer feedback.`
-        }
+        { role: "system", content: REFINER_SYSTEM_PROMPT(grade, topic, feedback) },
+        { role: "user",   content: `Improve the Grade ${grade} content on "${topic}" based on reviewer feedback.` }
       ]
     })
   });
 
-  if (!response.ok) throw new Error(`Refiner API error: ${response.status}`);
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`RefinerAgent API error ${response.status}: ${err}`);
+  }
 
   const data = await response.json();
-  const rawText = data.content.map(b => b.text || "").join("").trim();
+  const rawText = data.choices[0].message.content.trim();
   const cleaned = rawText.replace(/```json|```/gi, "").trim();
 
   let parsed;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    throw new Error("RefinerAgent: Failed to parse response as JSON.");
-  }
+  try { parsed = JSON.parse(cleaned); }
+  catch { throw new Error("RefinerAgent: Failed to parse response as JSON."); }
 
   return { explanation: parsed.explanation, mcqs: parsed.mcqs };
 }
 
 /**
- * Runs the full pipeline and calls onStep(stepName, data) at each stage.
+ * Runs the full pipeline, calling onStep(stepName, data) at each stage.
  *
  * @param {{ grade: number, topic: string }} input
- * @param {(step: string, data: any) => void} onStep  — progress callback
+ * @param {string} apiKey                        — Groq API key
+ * @param {(step: string, data: any) => void} onStep
  * @returns {Promise<{ generated, review, refined }>}
  */
-export async function runPipeline(input, onStep = () => {}) {
+export async function runPipeline(input, apiKey, onStep = () => {}) {
   const { grade, topic } = input;
 
   // Step 1: Generate
   onStep("generator:start", { grade, topic });
-  const generated = await runGeneratorAgent({ grade, topic });
+  const generated = await runGeneratorAgent({ grade, topic }, apiKey);
   onStep("generator:done", generated);
 
   // Step 2: Review
   onStep("reviewer:start", { grade, content: generated });
-  const review = await runReviewerAgent({ grade, content: generated });
+  const review = await runReviewerAgent({ grade, content: generated }, apiKey);
   onStep("reviewer:done", review);
 
-  // Step 3: Refine (only if review failed)
+  // Step 3: Refine (only if review failed — max 1 pass)
   let refined = null;
   if (review.status === "fail") {
     onStep("refiner:start", { feedback: review.feedback });
-    refined = await runRefinerAgent({ grade, topic, feedback: review.feedback });
+    refined = await runRefinerAgent({ grade, topic, feedback: review.feedback }, apiKey);
     onStep("refiner:done", refined);
   }
 

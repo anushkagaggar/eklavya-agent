@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Eklavya — AI Agent Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green:       #1D9E75;
+  --green-light: #E1F5EE;
+  --green-dark:  #0F6E56;
+  --blue:        #378ADD;
+  --blue-light:  #E6F1FB;
+  --blue-dark:   #185FA5;
+  --amber:       #EF9F27;
+  --amber-light: #FAEEDA;
+  --amber-dark:  #854F0B;
+  --red:         #E24B4A;
+  --red-light:   #FCEBEB;
+  --gray-50:     #F8F8F6;
+  --gray-100:    #EFEFEB;
+  --gray-200:    #D3D1C7;
+  --gray-500:    #888780;
+  --gray-700:    #444441;
+  --gray-900:    #2C2C2A;
+  --font: 'Inter', system-ui, sans-serif;
+}
+
+body { font-family: var(--font); background: var(--gray-50); color: var(--gray-900); font-size: 15px; line-height: 1.6; min-height: 100vh; }
+
+/* Header */
+.app-header { background: #fff; border-bottom: 1px solid var(--gray-100); padding: 0 2rem; height: 60px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-icon { width: 36px; height: 36px; border-radius: 50%; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; }
+.brand-icon svg { width: 20px; height: 20px; }
+.brand-name  { font-size: 17px; font-weight: 700; color: var(--green-dark); display: block; }
+.brand-tag   { font-size: 11px; color: var(--gray-500); display: block; }
+.badge-system { font-size: 12px; font-weight: 500; background: var(--green-light); color: var(--green-dark); padding: 4px 12px; border-radius: 20px; }
+
+/* Layout */
+.app-main { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.page-title { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+.page-sub   { font-size: 14px; color: var(--gray-500); margin-bottom: 1.5rem; }
+
+/* API Key Banner */
+.api-key-banner { background: #EEF6FF; border: 1px solid #B5D4F4; border-radius: 10px; padding: 12px 16px; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.api-key-banner label { font-size: 13px; font-weight: 600; color: var(--blue-dark); white-space: nowrap; }
+.api-key-banner input { flex: 1; min-width: 220px; height: 34px; border: 1px solid #B5D4F4; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #fff; font-family: monospace; color: var(--gray-900); }
+.api-key-banner input:focus { outline: none; box-shadow: 0 0 0 2px #85B7EB; }
+.api-key-note { font-size: 12px; color: var(--blue-dark); width: 100%; margin-top: 2px; }
+.groq-link { color: var(--blue); font-weight: 600; text-decoration: none; }
+.groq-link:hover { text-decoration: underline; }
+
+/* Input Panel */
+.input-panel { background: #fff; border: 1px solid var(--gray-100); border-radius: 14px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 14px; }
+.input-row { display: grid; grid-template-columns: 160px 1fr; gap: 12px; }
+.input-group { display: flex; flex-direction: column; gap: 6px; }
+.input-group label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-500); }
+.input-panel select, .input-panel input[type="text"] { height: 38px; border: 1px solid var(--gray-200); border-radius: 10px; padding: 0 12px; font-size: 14px; font-family: var(--font); color: var(--gray-900); background: var(--gray-50); transition: border-color .15s, box-shadow .15s; width: 100%; }
+.input-panel select:focus, .input-panel input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,.12); }
+.input-panel select:disabled, .input-panel input:disabled { opacity: .5; cursor: not-allowed; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { font-size: 12px; padding: 3px 10px; border: 1px solid var(--gray-200); border-radius: 20px; background: #fff; color: var(--gray-700); cursor: pointer; transition: all .12s; font-family: var(--font); }
+.chip:hover { border-color: var(--green); color: var(--green-dark); }
+.chip:disabled { opacity: .4; cursor: not-allowed; }
+.run-btn { height: 40px; padding: 0 24px; background: var(--green); color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background .15s; align-self: flex-start; font-family: var(--font); }
+.run-btn:hover { background: var(--green-dark); }
+.run-btn:disabled { background: var(--gray-200); color: var(--gray-500); cursor: not-allowed; }
+.spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Pipeline */
+.pipeline-flow { display: flex; flex-direction: column; }
+.pipeline-arrow { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; }
+.arrow-line  { width: 2px; height: 24px; background: var(--gray-200); }
+.arrow-head  { font-size: 13px; color: var(--gray-500); line-height: 1; }
+.arrow-label { font-size: 11px; color: var(--gray-500); font-weight: 500; }
+.fail-arrow .arrow-line { background: var(--red); }
+.fail-arrow .arrow-head { color: var(--red); }
+.fail-label  { color: var(--red) !important; }
+.pass-banner { margin-top: 10px; padding: 10px 16px; background: var(--green-light); color: var(--green-dark); border-radius: 10px; font-size: 13px; font-weight: 500; border: 1px solid rgba(29,158,117,.25); text-align: center; }
+
+/* Step Card */
+.step-card { border: 1px solid var(--gray-100); border-radius: 14px; background: #fff; overflow: hidden; transition: box-shadow .2s; }
+.step-card.active { box-shadow: 0 2px 16px rgba(0,0,0,.07); }
+.step-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--gray-100); }
+.step-num { width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.num-green { background: var(--green-light); color: var(--green-dark); }
+.num-blue  { background: var(--blue-light);  color: var(--blue-dark);  }
+.num-amber { background: var(--amber-light); color: var(--amber-dark); }
+.step-meta { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.step-title { font-size: 14px; font-weight: 600; }
+.step-desc  { font-size: 12px; color: var(--gray-500); }
+.step-status { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; transition: background .3s; flex-shrink: 0; }
+.dot-idle    { background: var(--gray-200); }
+.dot-loading { background: var(--amber); animation: blink 1s infinite; }
+.dot-done    { background: var(--green); }
+.dot-fail    { background: var(--red); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+.status-label { font-size: 12px; color: var(--gray-500); }
+
+/* I/O row */
+.step-io { padding: 8px 16px; background: var(--gray-50); border-bottom: 1px solid var(--gray-100); display: flex; flex-direction: column; gap: 4px; }
+.io-row { display: flex; align-items: flex-start; gap: 8px; }
+.io-key { font-size: 11px; font-weight: 700; color: var(--gray-500); width: 42px; flex-shrink: 0; text-transform: uppercase; letter-spacing: .05em; padding-top: 3px; }
+.io-val { display: flex; flex-wrap: wrap; gap: 4px; }
+.io-tag { font-size: 11px; background: #fff; border: 1px solid var(--gray-200); border-radius: 6px; padding: 2px 8px; color: var(--gray-700); font-family: 'Courier New', monospace; }
+.io-tag b { font-weight: 700; color: var(--gray-900); }
+.step-body { padding: 16px; }
+.placeholder-text { font-size: 13px; color: var(--gray-500); font-style: italic; }
+.step-loading-text { font-size: 13px; color: var(--amber-dark); font-style: italic; }
+.step-error { font-size: 13px; color: var(--red); background: var(--red-light); padding: 8px 12px; border-radius: 8px; line-height: 1.5; }
+
+/* Content Block */
+.content-block { display: flex; flex-direction: column; gap: 16px; }
+.refined-badge { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--amber-dark); background: var(--amber-light); padding: 3px 10px; border-radius: 20px; align-self: flex-start; }
+.section-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--gray-500); margin-bottom: 8px; }
+.explanation-para { font-size: 14px; line-height: 1.75; color: var(--gray-700); margin-bottom: 10px; }
+.explanation-para:last-child { margin-bottom: 0; }
+.mcq-card { border: 1px solid var(--gray-100); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; background: var(--gray-50); }
+.mcq-card:last-child { margin-bottom: 0; }
+.mcq-question { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.mcq-options  { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+.mcq-option   { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gray-700); padding: 4px 6px; border-radius: 6px; }
+.option-correct { background: var(--green-light); }
+.option-key { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--gray-200); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; color: var(--gray-500); }
+.key-correct { border-color: var(--green); color: var(--green-dark); background: var(--green-light); }
+.correct-tick { color: var(--green); font-weight: 700; margin-left: auto; }
+.mcq-answer { font-size: 11px; font-weight: 700; color: var(--green-dark); background: var(--green-light); padding: 2px 10px; border-radius: 20px; display: inline-block; }
+
+/* Review Block */
+.review-block { display: flex; flex-direction: column; gap: 14px; }
+.review-status-row { display: flex; align-items: center; gap: 10px; }
+.review-badge { font-size: 13px; font-weight: 700; padding: 4px 14px; border-radius: 20px; flex-shrink: 0; }
+.badge-pass { background: var(--green-light); color: var(--green-dark); }
+.badge-fail { background: var(--red-light);   color: var(--red); }
+.review-status-text { font-size: 13px; color: var(--gray-500); }
+.feedback-list { display: flex; flex-direction: column; gap: 6px; }
+.feedback-item { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 8px 10px; border-radius: 6px; border-left: 3px solid; }
+.feedback-positive { background: var(--green-light); color: var(--green-dark); border-color: var(--green); }
+.feedback-negative { background: var(--red-light);   color: #7A1F1F;           border-color: var(--red); }
+.feedback-icon { font-size: 13px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+.criteria-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.criteria-tag { font-size: 11px; padding: 3px 10px; background: var(--gray-100); color: var(--gray-700); border-radius: 20px; border: 1px solid var(--gray-200); }
+
+@media (max-width: 600px) {
+  .input-row { grid-template-columns: 1fr; }
+  .mcq-options { grid-template-columns: 1fr; }
+  .app-header { padding: 0 1rem; }
+  .app-main { padding: 1rem 1rem 3rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M12 3L4 7v5c0 5.25 3.4 10.15 8 11.35C16.6 22.15 20 17.25 20 12V7l-8-4z" fill="currentColor" opacity=".2"/>
+        <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <span class="brand-name">eklavya</span>
+      <span class="brand-tag">making learning accessible</span>
+    </div>
+  </div>
+  <span class="badge-system">AI Agent Pipeline · Groq</span>
+</header>
+
+<!-- MAIN -->
+<main class="app-main">
+  <h1 class="page-title">Educational Content Generator</h1>
+  <p class="page-sub">Two-agent system: Generator → Reviewer → Refiner (auto-triggered on fail) · Powered by Groq + LLaMA 3.3</p>
+
+  <!-- Groq API Key -->
+  <div class="api-key-banner">
+    <label>🔑 Groq API Key</label>
+    <input type="password" id="apiKey" placeholder="gsk_..." />
+    <span class="api-key-note">
+      Free API key at <a class="groq-link" href="https://console.groq.com" target="_blank">console.groq.com</a> →
+      Your key is used only in-browser and never stored or sent anywhere except api.groq.com
+    </span>
+  </div>
+
+  <!-- Controls -->
+  <div class="input-panel">
+    <div class="input-row">
+      <div class="input-group">
+        <label>Grade</label>
+        <select id="gradeSelect">
+          <option value="1">Grade 1</option>
+          <option value="2">Grade 2</option>
+          <option value="3">Grade 3</option>
+          <option value="4" selected>Grade 4</option>
+          <option value="5">Grade 5</option>
+          <option value="6">Grade 6</option>
+          <option value="7">Grade 7</option>
+          <option value="8">Grade 8</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Topic</label>
+        <input type="text" id="topicInput" value="Types of angles" placeholder="e.g. Water cycle, Fractions, Newton's laws..." />
+      </div>
+    </div>
+    <div class="input-group">
+      <label>Quick Topics</label>
+      <div class="suggestions" id="chipContainer"></div>
+    </div>
+    <button class="run-btn" id="runBtn" onclick="runPipeline()">▶ Run Pipeline</button>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="pipeline-flow" id="pipelineFlow">
+
+    <!-- Step 1: Generator -->
+    <div class="step-card" id="card-gen">
+      <div class="step-header">
+        <div class="step-num num-green">1</div>
+        <div class="step-meta">
+          <span class="step-title">Generator Agent</span>
+          <span class="step-desc">Produces grade-appropriate explanation + 3 MCQs</span>
+        </div>
+        <div class="step-status">
+          <div class="status-dot dot-idle" id="dot-gen"></div>
+          <span class="status-label" id="label-gen">Waiting</span>
+        </div>
+      </div>
+      <div class="step-io">
+        <div class="io-row">
+          <span class="io-key">Input</span>
+          <div class="io-val" id="io-gen-in">
+            <span class="io-tag"><b>grade:</b> 4</span>
+            <span class="io-tag"><b>topic:</b> Types of angles</span>
+          </div>
+        </div>
+        <div class="io-row">
+          <span class="io-key">Output</span>
+          <div class="io-val">
+            <span class="io-tag">explanation: string</span>
+            <span class="io-tag">mcqs: Array&lt;{question, options[], answer}&gt;</span>
+          </div>
+        </div>
+      </div>
+      <div class="step-body" id="body-gen"><p class="placeholder-text">Waiting to run…</p></div>
+    </div>
+
+    <div class="pipeline-arrow">
+      <div class="arrow-line"></div>
+      <span class="arrow-label">structured JSON</span>
+      <div class="arrow-head">▼</div>
+    </div>
+
+    <!-- Step 2: Reviewer -->
+    <div class="step-card" id="card-rev">
+      <div class="step-header">
+        <div class="step-num num-blue">2</div>
+        <div class="step-meta">
+          <span class="step-title">Reviewer Agent</span>
+          <span class="step-desc">Checks age-fit, correctness, clarity, MCQ quality</span>
+        </div>
+        <div class="step-status">
+          <div class="status-dot dot-idle" id="dot-rev"></div>
+          <span class="status-label" id="label-rev">Waiting</span>
+        </div>
+      </div>
+      <div class="step-io">
+        <div class="io-row">
+          <span class="io-key">Input</span>
+          <div class="io-val"><span class="io-tag">content JSON from Generator</span></div>
+        </div>
+        <div class="io-row">
+          <span class="io-key">Output</span>
+          <div class="io-val">
+            <span class="io-tag">status: "pass" | "fail"</span>
+            <span class="io-tag">feedback: string[]</span>
+          </div>
+        </div>
+      </div>
+      <div class="step-body" id="body-rev"><p class="placeholder-text">Waiting for Generator…</p></div>
+    </div>
+
+    <!-- Arrow 2→3 (shown only on fail) -->
+    <div class="pipeline-arrow fail-arrow" id="arrow-2" style="display:none">
+      <div class="arrow-line"></div>
+      <span class="arrow-label fail-label">review failed → refine with feedback</span>
+      <div class="arrow-head">▼</div>
+    </div>
+
+    <!-- Step 3: Refiner (shown only on fail) -->
+    <div class="step-card" id="card-ref" style="display:none">
+      <div class="step-header">
+        <div class="step-num num-amber">3</div>
+        <div class="step-meta">
+          <span class="step-title">Refinement Pass</span>
+          <span class="step-desc">Re-generates using reviewer feedback (max 1 pass)</span>
+        </div>
+        <div class="step-status">
+          <div class="status-dot dot-idle" id="dot-ref"></div>
+          <span class="status-label" id="label-ref">Waiting</span>
+        </div>
+      </div>
+      <div class="step-io">
+        <div class="io-row">
+          <span class="io-key">Input</span>
+          <div class="io-val">
+            <span class="io-tag">original content</span>
+            <span class="io-tag">feedback[] from Reviewer</span>
+          </div>
+        </div>
+        <div class="io-row">
+          <span class="io-key">Output</span>
+          <div class="io-val">
+            <span class="io-tag">explanation: string</span>
+            <span class="io-tag">mcqs: Array&lt;{question, options[], answer}&gt;</span>
+          </div>
+        </div>
+      </div>
+      <div class="step-body" id="body-ref"><p class="placeholder-text">Waiting…</p></div>
+    </div>
+
+    <div class="pass-banner" id="pass-banner" style="display:none">
+      ✓ Content passed all review criteria — no refinement needed.
+    </div>
+  </div>
+</main>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   GROQ API HELPER
+   Endpoint: https://api.groq.com/openai/v1/chat/completions
+   Model:    llama-3.3-70b-versatile
+   ═══════════════════════════════════════════════════════════ */
+
+const GROQ_MODEL   = "llama-3.3-70b-versatile";
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+
+async function groqChat(systemPrompt, userMsg, apiKey, maxTokens = 1200) {
+  const res = await fetch(GROQ_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      temperature: 0.7,
+      max_tokens: maxTokens,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user",   content: userMsg }
+      ]
+    })
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Groq API error ${res.status}: ${body}`);
+  }
+
+  const data = await res.json();
+  const text = data.choices[0].message.content.trim();
+  return text.replace(/```json|```/gi, "").trim();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   GENERATOR AGENT
+   Input:  { grade, topic }
+   Output: { explanation: string, mcqs: [{question, options[], answer}] }
+   ═══════════════════════════════════════════════════════════ */
+
+async function runGeneratorAgent({ grade, topic }, apiKey) {
+  const systemPrompt = `You are an expert educational content creator for school students.
+Generate age-appropriate educational content for Grade ${grade} on the topic: "${topic}".
+
+Rules:
+- Use simple vocabulary appropriate for Grade ${grade} students
+- Explanation must be 2-3 short paragraphs separated by \\n\\n
+- Generate exactly 3 multiple choice questions
+- Each MCQ must test a concept covered in the explanation
+- Answer must be exactly "A", "B", "C", or "D"
+- All concepts must be factually correct
+
+Respond with ONLY valid JSON — no markdown fences, no preamble.
+
+JSON structure:
+{
+  "explanation": "paragraph 1\\n\\nparagraph 2\\n\\nparagraph 3",
+  "mcqs": [
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "A" },
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "B" },
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "C" }
+  ]
+}`;
+
+  const raw = await groqChat(systemPrompt, `Generate Grade ${grade} content on: "${topic}"`, apiKey, 1200);
+  const parsed = JSON.parse(raw);
+  if (!parsed.explanation || !Array.isArray(parsed.mcqs))
+    throw new Error("Generator output missing required fields.");
+  return { explanation: parsed.explanation, mcqs: parsed.mcqs };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   REVIEWER AGENT
+   Input:  { grade, content }
+   Output: { status: "pass"|"fail", feedback: string[] }
+   ═══════════════════════════════════════════════════════════ */
+
+async function runReviewerAgent({ grade, content }, apiKey) {
+  const systemPrompt = `You are a strict educational content reviewer.
+Evaluate the content for Grade ${grade} students on these criteria:
+
+1. AGE APPROPRIATENESS — Is vocabulary and complexity right for Grade ${grade}?
+2. CONCEPTUAL CORRECTNESS — Are all facts and MCQ answers accurate?
+3. CLARITY — Is the explanation easy to follow? Are MCQ options unambiguous?
+4. MCQ QUALITY — Does each question test a concept from the explanation?
+
+- Return "fail" if ANY criterion is violated
+- Return "pass" only if ALL criteria are fully satisfied
+- Feedback must be specific (mention Q number, sentence, or phrase)
+- Even on "pass", list 2-3 things done well
+
+Respond with ONLY valid JSON — no markdown, no preamble.
+
+JSON structure:
+{ "status": "pass" | "fail", "feedback": ["point 1", "point 2", ...] }`;
+
+  const raw = await groqChat(
+    systemPrompt,
+    `Review this Grade ${grade} educational content:\n\n${JSON.stringify(content, null, 2)}`,
+    apiKey, 700
+  );
+  const parsed = JSON.parse(raw);
+  if (!["pass","fail"].includes(parsed.status) || !Array.isArray(parsed.feedback))
+    throw new Error("Reviewer output invalid.");
+  return { status: parsed.status, feedback: parsed.feedback };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   REFINER  (inline — triggered only on fail, max 1 pass)
+   Input:  { grade, topic, feedback[] }
+   Output: { explanation, mcqs[] }
+   ═══════════════════════════════════════════════════════════ */
+
+async function runRefinerAgent({ grade, topic, feedback }, apiKey) {
+  const systemPrompt = `You are an expert educational content creator for school students.
+The previous draft for Grade ${grade} on "${topic}" FAILED the review.
+
+Reviewer feedback to fix:
+${feedback.map((f, i) => `${i+1}. ${f}`).join("\n")}
+
+Generate an IMPROVED version that fixes every point above.
+
+Rules:
+- Use simple vocabulary appropriate for Grade ${grade} students
+- Explanation must be 2-3 short paragraphs separated by \\n\\n
+- Generate exactly 3 multiple choice questions
+- Each MCQ must test a concept covered in the explanation
+- Answer must be exactly "A", "B", "C", or "D"
+- All concepts must be factually correct
+
+Respond with ONLY valid JSON — no markdown fences, no preamble.
+
+JSON structure:
+{
+  "explanation": "paragraph 1\\n\\nparagraph 2\\n\\nparagraph 3",
+  "mcqs": [
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "A" },
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "B" },
+    { "question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "answer": "C" }
+  ]
+}`;
+
+  const raw = await groqChat(
+    systemPrompt,
+    `Improve the Grade ${grade} content on "${topic}" based on reviewer feedback.`,
+    apiKey, 1200
+  );
+  const parsed = JSON.parse(raw);
+  return { explanation: parsed.explanation, mcqs: parsed.mcqs };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   UI HELPERS
+   ═══════════════════════════════════════════════════════════ */
+
+const OPTION_KEYS = ["A","B","C","D"];
+const DOT_LABELS  = { idle:"Waiting", loading:"Running…", done:"Done", fail:"Failed" };
+
+function setDot(id, state) {
+  document.getElementById("dot-"+id).className = "status-dot dot-"+state;
+  document.getElementById("label-"+id).textContent = DOT_LABELS[state] || state;
+}
+
+function renderContent(content, refined = false) {
+  const paras = (content.explanation || "").split("\n\n")
+    .map(p => `<p class="explanation-para">${p.trim()}</p>`).join("");
+
+  const mcqs = (content.mcqs || []).map((q, qi) => {
+    const opts = (q.options || []).map((opt, oi) => {
+      const key = OPTION_KEYS[oi], correct = key === q.answer;
+      return `<div class="mcq-option ${correct ? "option-correct" : ""}">
+        <span class="option-key ${correct ? "key-correct" : ""}">${key}</span>
+        <span class="option-text">${opt.replace(/^[A-D]\)\s*/,"")}</span>
+        ${correct ? '<span class="correct-tick">✓</span>' : ""}
+      </div>`;
+    }).join("");
+    return `<div class="mcq-card">
+      <div class="mcq-question">Q${qi+1}. ${q.question}</div>
+      <div class="mcq-options">${opts}</div>
+      <div class="mcq-answer">Answer: ${q.answer}</div>
+    </div>`;
+  }).join("");
+
+  return `<div class="content-block">
+    ${refined ? '<div class="refined-badge">✦ Refined output</div>' : ""}
+    <div><div class="section-label">Explanation</div>${paras}</div>
+    <div><div class="section-label">Multiple Choice Questions</div>${mcqs}</div>
+  </div>`;
+}
+
+function renderReview(review) {
+  const isPass = review.status === "pass";
+  const feedback = (review.feedback || []).map(f =>
+    `<div class="feedback-item ${isPass ? "feedback-positive" : "feedback-negative"}">
+      <span class="feedback-icon">${isPass ? "✓" : "!"}</span><span>${f}</span>
+    </div>`).join("");
+
+  return `<div class="review-block">
+    <div class="review-status-row">
+      <div class="review-badge ${isPass ? "badge-pass" : "badge-fail"}">${isPass ? "✓ Pass" : "✗ Fail"}</div>
+      <span class="review-status-text">${isPass
+        ? "Content passed all evaluation criteria."
+        : "Content did not meet all criteria — refinement triggered."}</span>
+    </div>
+    <div class="feedback-list"><div class="section-label">Feedback</div>${feedback}</div>
+    <div>
+      <div class="section-label">Criteria checked</div>
+      <div class="criteria-tags">
+        <span class="criteria-tag">Age appropriateness</span>
+        <span class="criteria-tag">Conceptual correctness</span>
+        <span class="criteria-tag">Clarity</span>
+        <span class="criteria-tag">MCQ quality</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PIPELINE RUNNER
+   ═══════════════════════════════════════════════════════════ */
+
+async function runPipeline() {
+  const apiKey = document.getElementById("apiKey").value.trim();
+  const grade  = parseInt(document.getElementById("gradeSelect").value);
+  const topic  = document.getElementById("topicInput").value.trim();
+
+  if (!apiKey) { alert("Please enter your Groq API key first.\nGet one free at console.groq.com"); return; }
+  if (!topic)  { alert("Please enter a topic."); return; }
+
+  // Update I/O display
+  document.getElementById("io-gen-in").innerHTML =
+    `<span class="io-tag"><b>grade:</b> ${grade}</span><span class="io-tag"><b>topic:</b> ${topic}</span>`;
+
+  // Reset
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Running…';
+  ["gen","rev","ref"].forEach(id => {
+    setDot(id, "idle");
+    document.getElementById("body-"+id).innerHTML = '<p class="placeholder-text">Waiting…</p>';
+  });
+  document.getElementById("card-ref").style.display   = "none";
+  document.getElementById("arrow-2").style.display    = "none";
+  document.getElementById("pass-banner").style.display = "none";
+  ["card-gen","card-rev","card-ref"].forEach(id => document.getElementById(id).classList.remove("active"));
+
+  try {
+    /* Step 1: Generator */
+    setDot("gen", "loading");
+    document.getElementById("card-gen").classList.add("active");
+    document.getElementById("body-gen").innerHTML =
+      `<p class="step-loading-text">Generating content for Grade ${grade} on "${topic}"…</p>`;
+
+    const generated = await runGeneratorAgent({ grade, topic }, apiKey);
+    setDot("gen", "done");
+    document.getElementById("body-gen").innerHTML = renderContent(generated);
+
+    /* Step 2: Reviewer */
+    setDot("rev", "loading");
+    document.getElementById("card-rev").classList.add("active");
+    document.getElementById("body-rev").innerHTML =
+      `<p class="step-loading-text">Evaluating content for age-appropriateness, correctness & clarity…</p>`;
+
+    const review = await runReviewerAgent({ grade, content: generated }, apiKey);
+    const isPass = review.status === "pass";
+    setDot("rev", isPass ? "done" : "fail");
+    document.getElementById("body-rev").innerHTML = renderReview(review);
+
+    if (isPass) {
+      document.getElementById("pass-banner").style.display = "block";
+    } else {
+      /* Step 3: Refiner */
+      document.getElementById("arrow-2").style.display  = "flex";
+      document.getElementById("card-ref").style.display = "block";
+      document.getElementById("card-ref").classList.add("active");
+      setDot("ref", "loading");
+      document.getElementById("body-ref").innerHTML =
+        `<p class="step-loading-text">Refining content using reviewer feedback (1 pass)…</p>`;
+
+      const refined = await runRefinerAgent({ grade, topic, feedback: review.feedback }, apiKey);
+      setDot("ref", "done");
+      document.getElementById("body-ref").innerHTML = renderContent(refined, true);
+    }
+
+  } catch (err) {
+    console.error(err);
+    ["gen","rev","ref"].forEach(id => {
+      const body = document.getElementById("body-"+id);
+      if (body.querySelector(".step-loading-text")) {
+        body.innerHTML = `<div class="step-error">❌ ${err.message}</div>`;
+        setDot(id, "fail");
+      }
+    });
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = "▶ Run Pipeline";
+}
+
+/* Init chips */
+const TOPICS = [
+  "Types of angles","Water cycle","Photosynthesis","Fractions",
+  "Newton's laws","Parts of a plant","The Solar System","Digestive system"
+];
+(function() {
+  const c = document.getElementById("chipContainer");
+  TOPICS.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = t;
+    b.onclick = () => document.getElementById("topicInput").value = t;
+    c.appendChild(b);
+  });
+  document.getElementById("topicInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !document.getElementById("runBtn").disabled) runPipeline();
+  });
+})();
+</script>
+</body>
+</html>

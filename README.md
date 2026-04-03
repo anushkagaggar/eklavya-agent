@@ -2,66 +2,54 @@
 
 Educational content generation system powered by two AI agents.
 
+**API:** Groq (free) · **Model:** LLaMA 3.3 70B Versatile
+**Get a free API key:** https://console.groq.com
+
+---
+
+## How to Run
+
+1. Download `eklavya-agent-pipeline.html`
+2. Double-click it — opens in any browser
+3. Paste your Groq API key (`gsk_...`)
+4. Select grade, enter topic, click **▶ Run Pipeline**
+
+No npm. No server. No install. Just open the file.
+
 ---
 
 ## Project Structure
 
 ```
 eklavya-agent/
+├── eklavya-agent-pipeline.html   ← Main app (open this)
 ├── agents/
-│   ├── generatorAgent.js   # Agent 1 — generates explanation + MCQs
-│   ├── reviewerAgent.js    # Agent 2 — evaluates content quality
-│   └── pipeline.js         # Orchestrator — Generator → Reviewer → Refiner
-│
-├── src/
-│   ├── App.jsx             # Root component
-│   ├── main.jsx            # React entry point
-│   ├── styles/
-│   │   └── app.css         # Global styles
-│   └── components/
-│       ├── PipelineUI.jsx  # Main UI — drives the full pipeline
-│       ├── StepCard.jsx    # Step wrapper with status + I/O display
-│       ├── ContentBlock.jsx # Renders Generator/Refiner output
-│       └── ReviewBlock.jsx  # Renders Reviewer output
-│
-├── public/
-│   └── index.html
-├── package.json
-├── vite.config.js
+│   ├── generatorAgent.js         ← Agent 1: generates content
+│   ├── reviewerAgent.js          ← Agent 2: reviews content
+│   └── pipeline.js               ← Orchestrator (Generator → Reviewer → Refiner)
 └── README.md
 ```
 
----
-
-## Setup & Run
-
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:5173
+> The agent JS files in `/agents/` mirror the logic inside the HTML exactly.
+> They are the standalone ES module versions for reference or future backend use.
 
 ---
 
 ## Agent Specifications
 
-### 1. Generator Agent (`agents/generatorAgent.js`)
+### 1. Generator Agent
 
 **Responsibility:** Generate draft educational content for a given grade and topic.
 
 **Input:**
 ```json
-{
-  "grade": 4,
-  "topic": "Types of angles"
-}
+{ "grade": 4, "topic": "Types of angles" }
 ```
 
 **Output:**
 ```json
 {
-  "explanation": "An angle is formed when two rays...\n\nThere are different types of angles...",
+  "explanation": "An angle is formed when two rays meet...\n\nThere are different types...",
   "mcqs": [
     {
       "question": "What is an acute angle?",
@@ -74,16 +62,13 @@ Open http://localhost:5173
 
 ---
 
-### 2. Reviewer Agent (`agents/reviewerAgent.js`)
+### 2. Reviewer Agent
 
 **Responsibility:** Evaluate the Generator's output for quality.
 
 **Input:**
 ```json
-{
-  "grade": 4,
-  "content": { ...generator output... }
-}
+{ "grade": 4, "content": { ...generator output... } }
 ```
 
 **Output:**
@@ -91,7 +76,7 @@ Open http://localhost:5173
 {
   "status": "pass | fail",
   "feedback": [
-    "Explanation uses age-appropriate vocabulary for Grade 4",
+    "Vocabulary is well-suited for Grade 4",
     "Question 2 tests a concept not introduced in the explanation"
   ]
 }
@@ -105,11 +90,11 @@ Open http://localhost:5173
 
 ---
 
-### 3. Refinement (inline in `agents/pipeline.js`)
+### 3. Refinement Pass (inline in pipeline.js)
 
-**Triggered when:** Reviewer returns `status: "fail"`  
-**Max passes:** 1  
-**Logic:** Re-runs the generator with reviewer feedback embedded in the system prompt.
+- **Triggered when:** Reviewer returns `status: "fail"`
+- **Max passes:** 1
+- **Logic:** Re-runs the generator with reviewer feedback embedded in the system prompt
 
 ---
 
@@ -119,39 +104,38 @@ Open http://localhost:5173
 User Input (grade, topic)
         │
         ▼
-  Generator Agent
-  → explanation + mcqs[]
+  Generator Agent          → explanation + mcqs[]
+  [Groq / LLaMA 3.3 70B]
         │
         ▼
-  Reviewer Agent
-  → status + feedback[]
+  Reviewer Agent           → status + feedback[]
+  [Groq / LLaMA 3.3 70B]
         │
    ┌────┴────┐
  pass      fail
    │          │
    ▼          ▼
-  Done    Refiner (1 pass)
-          → improved explanation + mcqs[]
+  Done    Refiner (1 pass) → improved explanation + mcqs[]
 ```
 
 ---
 
 ## UI Requirements (per assessment)
 
-- [x] Trigger the agent pipeline from UI controls (grade selector + topic input)
-- [x] Display Generator output (explanation + MCQs with correct answers highlighted)
-- [x] Display Reviewer feedback (pass/fail badge + individual feedback points)
-- [x] Display Refined output only when refinement is triggered
-- [x] Agent flow made visually obvious via numbered step cards and pipeline arrows
+- [x] Trigger the agent pipeline from grade selector + topic input
+- [x] Display Generator output — explanation + MCQs with correct answers highlighted
+- [x] Display Reviewer feedback — pass/fail badge + individual feedback points
+- [x] Display Refined output only when refinement is triggered (fail case)
+- [x] Agent flow made visually obvious — numbered step cards, arrows, status dots
 - [x] Structured I/O labels shown on each step card
 
 ---
 
 ## Tech Stack
 
-| Layer     | Choice          |
-|-----------|-----------------|
-| Framework | React 18 + Vite |
-| AI calls  | Anthropic API (`claude-sonnet-4-20250514`) |
-| Styling   | Plain CSS (no UI library) |
-| Agents    | Vanilla JS modules (no agent framework) |
+| Layer      | Choice                                |
+|------------|---------------------------------------|
+| UI         | Vanilla HTML + CSS + JS (no framework)|
+| AI Agents  | Vanilla JS functions (no framework)   |
+| API        | Groq (`llama-3.3-70b-versatile`)      |
+| Hosting    | None needed — open HTML directly      |
